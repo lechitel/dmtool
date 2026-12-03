@@ -9,7 +9,8 @@ import sys
 
 from .compare import TableResult, compare_table
 from .extracts import load_ddic, load_extract, resolve_columns
-from .mapping import ADMIN_FIELDS, TABLE_KEYS, build_from_fmd, find_fmd, load_mapping, write_mapping
+from .mapping import (ADMIN_FIELDS, TABLE_KEYS, build_from_fmd, find_fmd, load_ddic_keys, load_mapping,
+                      write_mapping)
 from .report import write_report
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,6 +42,11 @@ def cmd_init(args):
     for sub in ("source", "target", "reports"):
         os.makedirs(os.path.join(folder, sub), exist_ok=True)
     tables, fields, fmd = [], [], ""
+    ddic_keys = load_ddic_keys(os.path.join(ROOT, "ddic"))
+    for t, k in ddic_keys.items():  # built-in keys win, DD03L fills in the rest
+        TABLE_KEYS.setdefault(t, k)
+    if ddic_keys:
+        print(f"Keys of {len(ddic_keys)} table(s) read from ddic/")
     if args.fmd:
         fmd = find_fmd(DMD, args.fmd)
         tables, fields = build_from_fmd(obj, fmd)
@@ -56,6 +62,7 @@ def cmd_init(args):
     print(f"  {len(tables)} table pair(s), {len(fields)} field(s), {sum(f[7] == 'Y' for f in fields)} compared")
     if nokey:
         print("  ! set KEY=Y on sheet Fields for: " + ", ".join(nokey))
+        print("    (or export DD03L for these tables into ddic/ and run init --force: keys are then set automatically)")
     review = sum(1 for f in fields if str(f[14]).startswith("REVIEW"))
     if review:
         print(f"  ! {review} field(s) marked REVIEW in column COMMENT")

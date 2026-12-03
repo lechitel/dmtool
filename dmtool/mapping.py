@@ -238,6 +238,41 @@ def read_fmd(path: str) -> list[dict]:
     return out
 
 
+def load_ddic_keys(folder: str) -> dict:
+    """Primary keys from DD03L exports anywhere under <project>/ddic/: {TABNAME: [key fields in order]}.
+
+    Needs the columns TABNAME, FIELDNAME, KEYFLAG (technical names or the SE16N labels); POSITION is used
+    for the order when present. The client field and .INCLUDE rows are left out.
+    """
+    import glob
+    import pandas as pd
+    from .normalize import norm_label
+    names = {"tab": ("tabname", "table name", "table"), "fld": ("fieldname", "field name", "field"),
+             "key": ("keyflag", "key field", "key fields", "key", "key flag"),
+             "pos": ("position", "table position", "pos", "item")}
+    found: dict = {}
+    for f in sorted(glob.glob(os.path.join(folder, "**", "*.xls*"), recursive=True)):
+        if os.path.basename(f).startswith("~$"):
+            continue
+        for df in pd.read_excel(f, sheet_name=None, dtype=object, engine="calamine").values():
+            cols = {norm_label(c): c for c in df.columns}
+            col = {k: next((cols[n] for n in v if n in cols), None) for k, v in names.items()}
+            if not (col["tab"] and col["fld"] and col["key"]):
+                continue
+            for i, rec in enumerate(df.to_dict("records")):
+                if str(rec[col["key"]]).strip().upper() not in ("X", "TRUE", "YES", "Y", "1"):
+                    continue
+                t, fn = str(rec[col["tab"]]).strip().upper(), str(rec[col["fld"]]).strip().upper()
+                if not t or fn in ("MANDT", "CLIENT", "MANDANT", "RCLNT") or fn.startswith("."):
+                    continue
+                try:
+                    pos = float(rec[col["pos"]]) if col["pos"] else float(i)
+                except (TypeError, ValueError):
+                    pos = float(i)
+                found.setdefault(t, {}).setdefault(fn, pos)
+    return {t: sorted(d, key=d.get) for t, d in found.items()}
+
+
 def build_from_fmd(obj: str, fmd_path: str) -> tuple[list, list]:
     tables, fields, seen = [], [], set()
     for x in read_fmd(fmd_path):

@@ -11,7 +11,8 @@ objects/<OBJ>/mapping.xlsx   rules of the object (sheets Tables, Fields, ValueMa
 objects/<OBJ>/source/        extracts from the source system (P09)
 objects/<OBJ>/target/        extracts from the target system (S/4)
 objects/<OBJ>/reports/       reconciliation reports
-ddic/source, ddic/target     (optional) DD03M exports used to recognise column headings
+ddic/source, ddic/target     (optional) DD03M exports used to recognise column headings,
+                             DD03L exports used to set the record keys
 DMD/                         (optional) FMD workbooks; `init --fmd <part of file name>` searches here
 examples/                    sample mapping workbooks
 ```
@@ -49,6 +50,11 @@ py -m dmtool init R2R_09 --fmd R2R_09_FIXED
 3. Sheet **ValueMaps**: value conversions for `MAP` rules.
 4. Put the extracts into `source/` and `target/`. By default the file name must contain the table name
    (`*ANLA*.xlsx`); any other pattern can be set in `SRC_FILE` / `TGT_FILE`.
+
+**Record keys.** `init` knows the primary keys of the common finance tables. For any other table, export
+`DD03L` from SE16N (selection: `TABNAME` = your tables, `KEYFLAG` = X; columns `TABNAME`, `FIELDNAME`, `KEYFLAG`,
+`POSITION`) and save the file anywhere under `ddic/`. `init` then sets `KEY = Y` automatically (the client field
+is left out). Review the key afterwards: validity dates or renumbered fields may have to be taken out of it.
 
 If there is no FMD, the field list can be taken from an extract that carries technical names:
 
